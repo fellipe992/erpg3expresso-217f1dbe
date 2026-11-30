@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fuel, Wrench, Receipt, ChevronRight } from "lucide-react";
+import { Fuel, Wrench, Receipt, ChevronRight, Package, HandCoins } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 export const Route = createFileRoute("/_authenticated/app/custos")({
@@ -9,6 +9,8 @@ export const Route = createFileRoute("/_authenticated/app/custos")({
 
 const itens = [
   { to: "/app/abastecimentos", icon: Fuel, titulo: "Abastecimento", desc: "Diesel, Arla e outros combustíveis na mesma nota" },
+  { to: "/app/pecas", icon: Package, titulo: "Peças", desc: "Peças compradas ou trocadas para o seu veículo" },
+  { to: "/app/descontos", icon: HandCoins, titulo: "Descontos", desc: "Peças, abastecimentos e antecipações do fechamento" },
   { to: "/app/manutencoes", icon: Wrench, titulo: "Manutenção", desc: "Serviços, peças e revisões do veículo" },
   { to: "/app/despesas", icon: Receipt, titulo: "Despesas operacionais", desc: "Hotel, alimentação, pedágio e afins" },
 ];

@@ -281,6 +281,13 @@
       "when": 1795610014219,
       "tag": "0039_devolucoes_entregas_e_roteirizador",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796065398904,
+      "tag": "0040_motorista_pecas_e_fechamentos_rls",
+      "breakpoints": true
     }
   ]
 }
