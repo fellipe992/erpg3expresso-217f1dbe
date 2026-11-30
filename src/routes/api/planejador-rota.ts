@@ -9,6 +9,16 @@ const bodySchema = z.object({
   tipoVeiculo: z.string().max(30).default("caminhao"),
 });
 
+const COORD_RE = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
+
+function toWaypoint(valor: string) {
+  const m = COORD_RE.exec(valor);
+  if (m) {
+    return { location: { latLng: { latitude: Number(m[1]), longitude: Number(m[2]) } } };
+  }
+  return { address: valor };
+}
+
 type Money = { units?: string; nanos?: number } | undefined;
 
 const toNumber = (p: Money) => (p ? Number(p.units ?? 0) + (p.nanos ?? 0) / 1e9 : 0);
@@ -57,9 +67,9 @@ export const Route = createFileRoute("/api/planejador-rota")({
 
         const pontos = parsed.pontos;
         const body = {
-          origin: { address: pontos[0] },
-          destination: { address: pontos[pontos.length - 1] },
-          intermediates: pontos.slice(1, -1).map((address) => ({ address })),
+          origin: toWaypoint(pontos[0]!),
+          destination: toWaypoint(pontos[pontos.length - 1]!),
+          intermediates: pontos.slice(1, -1).map((p) => toWaypoint(p)),
           travelMode: "DRIVE",
           routingPreference: "TRAFFIC_AWARE",
           computeAlternativeRoutes: pontos.length === 2,

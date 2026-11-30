@@ -8,6 +8,16 @@ const bodySchema = z.object({
   paradas: z.array(z.string().min(2).max(300)).min(2).max(25),
 });
 
+const COORD_RE = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
+
+function toWaypoint(valor: string) {
+  const m = COORD_RE.exec(valor);
+  if (m) {
+    return { location: { latLng: { latitude: Number(m[1]), longitude: Number(m[2]) } } };
+  }
+  return { address: valor };
+}
+
 export const Route = createFileRoute("/api/otimizar-rota")({
   server: {
     handlers: {
@@ -54,9 +64,9 @@ export const Route = createFileRoute("/api/otimizar-rota")({
                 "routes.distanceMeters,routes.duration,routes.optimizedIntermediateWaypointIndex",
             },
             body: JSON.stringify({
-              origin: { address: parsed.origem },
-              destination: { address: parsed.destino },
-              intermediates: parsed.paradas.map((address) => ({ address, via: false })),
+              origin: toWaypoint(parsed.origem),
+              destination: toWaypoint(parsed.destino),
+              intermediates: parsed.paradas.map((p) => ({ ...toWaypoint(p), via: false })),
               optimizeWaypointOrder: true,
               travelMode: "DRIVE",
               languageCode: "pt-BR",

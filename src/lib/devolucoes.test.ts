@@ -194,4 +194,33 @@ describe("reoteirizarDevolucoes", () => {
     expect(enviadas[rotaEnviada.id]).toBe("viagem-123");
     expect(enviadas[rotaAberta.id]).toBeUndefined();
   });
+
+  it("não marca como enviada uma rota composta apenas por entregas com devolução total", () => {
+    const e1 = entrega("D1", -23.48, -46.63);
+    const e2 = entrega("D2", -23.49, -46.62);
+    const planoDevolvidas = gerarPlano({
+      entregas: [e1, e2],
+      depositos: [DEP],
+      frota: [VAN],
+      jornada: JORNADA_PADRAO,
+      opcoes: OPCOES_PADRAO,
+    });
+
+    const rotaNova = planoDevolvidas.rotas[0]!;
+    const paradasProjeto: StatusParadaProjeto[] = rotaNova.paradas.map((p, idx) => ({
+      paradaId: `pd-${idx}`,
+      viagemId: "viagem-antiga",
+      entregaOrigemId: p.entrega.id,
+      cliente: p.entrega.cliente ?? null,
+      endereco: p.entrega.endereco,
+      nf: null,
+      statusEntrega: "devolucao_total",
+      motivoDevolucao: "CLIENTE AUSENTE",
+      entregueEm: null,
+      devolucaoEm: "2026-11-23T12:30:00Z",
+    }));
+
+    const enviadas = rotasEnviadasDoProjeto(planoDevolvidas.rotas, {}, paradasProjeto);
+    expect(enviadas[rotaNova.id]).toBeUndefined();
+  });
 });

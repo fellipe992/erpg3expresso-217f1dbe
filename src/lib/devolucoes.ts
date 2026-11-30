@@ -164,10 +164,9 @@ export function rotasEnviadasDoProjeto(
       .map((p) => porEntrega.get(p.entrega.id))
       .filter((p): p is StatusParadaProjeto => Boolean(p));
     if (!correspondencias.length) continue;
-    const temParadaNaoDevolvida = correspondencias.some((p) => p.statusEntrega !== "devolucao_total");
-    const todasNoBanco = correspondencias.length === r.paradas.length;
-    if (temParadaNaoDevolvida || todasNoBanco) {
-      resultado[r.id] = correspondencias[0]!.viagemId;
+    const paradaAtiva = correspondencias.find((p) => p.statusEntrega !== "devolucao_total");
+    if (paradaAtiva) {
+      resultado[r.id] = paradaAtiva.viagemId;
     }
   }
 
