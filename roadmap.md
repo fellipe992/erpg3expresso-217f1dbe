@@ -1,5 +1,12 @@
 # Roadmap
 
+## Economia de consultas e banco
+- [x] Lançamentos vencidos: tarefa diária às 00:05 de Brasília (03:05 UTC).
+- [x] Alertas: tarefa de hora em hora apenas das 06:00 às 22:00 de Brasília.
+- [x] Alertas externos: atualização automática a cada 60 segundos.
+- [x] Monitoramento: posições atualizadas a cada 30 segundos; GPS e SOS preservados.
+- [x] Typecheck, build e registros das tarefas conferidos após os ajustes.
+
 ## Microfone no app (Treinador)
 - [x] Plugin nativo `G3Permissions` (pedir microfone ao Android e abrir os ajustes do app) + registro na `MainActivity`.
 - [x] Tela do Treinador pede a permissão nativa antes de gravar e explica o motivo quando falha, com botão "Ajustes".

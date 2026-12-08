@@ -105,7 +105,7 @@ function TelegramCard() {
     queryKey: ["telegram_chats_detectados"],
     queryFn: async () =>
       (await supabase.from("telegram_chats_detectados").select("*").order("visto_em", { ascending: false })).data ?? [],
-    refetchInterval: 10000,
+    refetchInterval: 60_000,
   });
   const recarregar = () => {
     void qc.invalidateQueries({ queryKey: ["telegram_destinos"] });

@@ -182,7 +182,7 @@ function MonitoramentoPage() {
         .join(","),
     ],
     enabled: allowed && viagens.length > 0,
-    refetchInterval: 20_000,
+    refetchInterval: 30_000,
     queryFn: async () => {
       const ids = viagens.map((v) => v.id);
       if (ids.length === 0) return {};
