@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import {
+  decodificarPolyline,
+  pedagiosNoTrajeto,
+  somarPedagios,
+  type PracaNoTrajeto,
+  type PracaPedagio,
+} from "@/lib/pedagios";
 
 const bodySchema = z.object({
   pontos: z.array(z.string().min(2).max(300)).min(2).max(30),
@@ -23,7 +30,10 @@ type Money = { units?: string; nanos?: number } | undefined;
 
 const toNumber = (p: Money) => (p ? Number(p.units ?? 0) + (p.nanos ?? 0) / 1e9 : 0);
 
-/** Google devolve o pedágio para veículo de passeio (2 eixos). No Brasil a tarifa é por eixo. */
+const COLUNAS_PRACA =
+  "chave, grupo, nome, concessionaria, rodovia, uf, tipo, latitude, longitude, direcao, raio_m, tarifa_passeio, tarifa_moto, tarifa_eixo, tarifa_comercial_fixa, tarifa_data";
+
+/** Estimativa do Google (reserva quando a base própria não acha praça): tarifa de passeio × eixos. */
 function fatorEixos(tipoVeiculo: string, eixos: number) {
   if (tipoVeiculo === "moto") return 0.5;
   if (tipoVeiculo === "carro" || tipoVeiculo === "van") return Math.max(1, eixos / 2);
@@ -92,7 +102,7 @@ export const Route = createFileRoute("/api/planejador-rota")({
               "X-Connection-Api-Key": connectionKey,
               "Content-Type": "application/json",
               "X-Goog-FieldMask":
-                "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.viewport,routes.description,routes.travelAdvisory.tollInfo,routes.legs.distanceMeters,routes.legs.duration,routes.legs.travelAdvisory.tollInfo",
+                "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.viewport,routes.description,routes.travelAdvisory.tollInfo,routes.legs.distanceMeters,routes.legs.duration,routes.legs.polyline.encodedPolyline,routes.legs.travelAdvisory.tollInfo",
             },
             body: JSON.stringify(body),
           },
@@ -115,20 +125,65 @@ export const Route = createFileRoute("/api/planejador-rota")({
             ? rotas.reduce((a, b) => (b.distanceMeters < a.distanceMeters ? b : a))
             : rotas[0];
 
+        // Base própria de praças e pórticos (falha na leitura = segue só com a estimativa do Google).
+        const pracas: PracaPedagio[] = [];
+        for (let de = 0; ; de += 1000) {
+          const { data, error } = await supabase
+            .from("pracas_pedagio")
+            .select(COLUNAS_PRACA)
+            .eq("ativo", true)
+            .order("chave")
+            .range(de, de + 999);
+          if (error) {
+            console.error(`Leitura de pracas_pedagio falhou: ${error.message}`);
+            pracas.length = 0;
+            break;
+          }
+          pracas.push(...((data ?? []) as PracaPedagio[]));
+          if (!data || data.length < 1000) break;
+        }
+
         const fator = fatorEixos(parsed.tipoVeiculo, parsed.eixos);
+        const googleDe = (o: any) => toNumber(o?.travelAdvisory?.tollInfo?.estimatedPrice?.[0] as Money) * fator;
+        const semPedagio = parsed.tipoRota === "sem_pedagio";
+
+        /** Pedágio de uma rota: praças da base no traçado; sem nenhuma, a estimativa do Google. */
+        const pedagioDaRota = (r: any) => {
+          const porTrecho: PracaNoTrajeto[][] = [];
+          let kmAcumulado = 0;
+          const trechosRota: any[] = r.legs ?? [];
+          for (const leg of trechosRota) {
+            const enc = leg.polyline?.encodedPolyline as string | undefined;
+            porTrecho.push(
+              enc && !semPedagio
+                ? pedagiosNoTrajeto(decodificarPolyline(enc), pracas, parsed.tipoVeiculo, parsed.eixos, kmAcumulado)
+                : [],
+            );
+            kmAcumulado += (leg.distanceMeters ?? 0) / 1000;
+          }
+          const lista = porTrecho.flat();
+          const google = googleDe(r) || trechosRota.reduce((s: number, l: any) => s + googleDe(l), 0);
+          const usaBase = lista.length > 0;
+          return {
+            porTrecho,
+            lista,
+            google,
+            fonte: (usaBase ? "base" : "google") as "base" | "google",
+            total: usaBase ? somarPedagios(lista) : google,
+          };
+        };
+
+        const ped = pedagioDaRota(rota);
         const legs = (rota.legs ?? []).map((leg: any, i: number) => ({
           indice: i,
           de: pontos[i],
           para: pontos[i + 1],
           km: (leg.distanceMeters ?? 0) / 1000,
           minutos: Math.round(Number(String(leg.duration ?? "0s").replace("s", "")) / 60),
-          pedagio:
-            toNumber(leg.travelAdvisory?.tollInfo?.estimatedPrice?.[0] as Money) * fator,
+          pedagio: ped.fonte === "base" ? somarPedagios(ped.porTrecho[i] ?? []) : googleDe(leg),
         }));
 
-        const pedagioTotal =
-          toNumber(rota.travelAdvisory?.tollInfo?.estimatedPrice?.[0] as Money) * fator ||
-          legs.reduce((s: number, l: any) => s + l.pedagio, 0);
+        const pedagioTotal = ped.total;
 
         return Response.json(
           {
@@ -137,17 +192,24 @@ export const Route = createFileRoute("/api/planejador-rota")({
             polyline: rota.polyline?.encodedPolyline ?? "",
             viewport: rota.viewport ?? null,
             pedagioTotal,
+            pedagioFonte: ped.fonte,
+            pedagioGoogle: ped.google,
+            pracas: ped.lista,
             trechos: legs,
             fatorEixos: fator,
-            alternativas: rotas.map((r: any) => ({
-              km: (r.distanceMeters ?? 0) / 1000,
-              minutos: Math.round(Number(String(r.duration ?? "0s").replace("s", "")) / 60),
-              polyline: r.polyline?.encodedPolyline ?? "",
-              pedagioTotal:
-                toNumber(r.travelAdvisory?.tollInfo?.estimatedPrice?.[0] as Money) * fator,
-              descricao: r.description ?? "",
-              principal: r === rota,
-            })),
+            alternativas: rotas.map((r: any) => {
+              const alt = r === rota ? ped : pedagioDaRota(r);
+              return {
+                km: (r.distanceMeters ?? 0) / 1000,
+                minutos: Math.round(Number(String(r.duration ?? "0s").replace("s", "")) / 60),
+                polyline: r.polyline?.encodedPolyline ?? "",
+                pedagioTotal: alt.total,
+                pedagioFonte: alt.fonte,
+                pracas: alt.lista,
+                descricao: r.description ?? "",
+                principal: r === rota,
+              };
+            }),
           },
           { headers: { "Cache-Control": "no-store" } },
         );

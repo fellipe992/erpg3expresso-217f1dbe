@@ -70,11 +70,23 @@ export const Route = createFileRoute("/_authenticated/app/simulador")({
 });
 
 type Trecho = { indice: number; de: string; para: string; km: number; minutos: number; pedagio: number };
+type PracaRota = {
+  chave: string;
+  nome: string;
+  concessionaria: string;
+  rodovia: string;
+  uf: string;
+  freeFlow: boolean;
+  valor: number;
+  kmNaRota: number;
+};
 type Resultado = {
   km: number;
   minutos: number;
   polyline: string;
   pedagioTotal: number;
+  pedagioFonte?: "base" | "google";
+  pracas?: PracaRota[];
   trechos: Trecho[];
   fatorEixos: number;
   alternativas?: Alternativa[];
@@ -84,6 +96,8 @@ type Alternativa = {
   minutos: number;
   polyline: string;
   pedagioTotal: number;
+  pedagioFonte?: "base" | "google";
+  pracas?: PracaRota[];
   descricao: string;
   principal: boolean;
 };
@@ -159,7 +173,15 @@ function PlanejadorPage() {
     if (!resultadoApi) return null;
     const o = opcoes[opcao];
     if (!o || o.principal) return resultadoApi;
-    return { ...resultadoApi, km: o.km, minutos: o.minutos, polyline: o.polyline, pedagioTotal: o.pedagioTotal || resultadoApi.pedagioTotal, trechos: [] };
+    return {
+      ...resultadoApi,
+      km: o.km,
+      minutos: o.minutos,
+      polyline: o.polyline,
+      pedagioTotal: o.pedagioFonte ? o.pedagioTotal : o.pedagioTotal || resultadoApi.pedagioTotal,
+      ...(o.pedagioFonte ? { pedagioFonte: o.pedagioFonte, pracas: o.pracas ?? [] } : {}),
+      trechos: [],
+    };
   }, [resultadoApi, opcoes, opcao]);
   const [converterOpen, setConverterOpen] = useState(false);
   const [clienteId, setClienteId] = useState("__none");
@@ -708,9 +730,45 @@ function PlanejadorPage() {
               icon={MapPinned}
               label={`Pedágios (${eixos} eixos)`}
               valor={resultado ? brl(pedagio) : "—"}
-              sub="Estimativa"
+              sub={
+                pedagioManual.trim() !== ""
+                  ? "Ajuste manual"
+                  : resultado?.pedagioFonte === "base"
+                    ? `${resultado.pracas?.length ?? 0} praças/pórticos no trajeto`
+                    : "Estimativa do Google"
+              }
             />
           </div>
+
+          {resultado?.pedagioFonte === "base" && (resultado.pracas?.length ?? 0) > 0 && (
+            <Card className="p-4">
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Pedágios no trajeto ({resultado.pracas!.length}) — {brl(resultado.pedagioTotal)}
+                </summary>
+                <div className="mt-2 divide-y divide-border/60">
+                  {resultado.pracas!.map((p, i) => (
+                    <div key={`${p.chave}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 text-sm">
+                      <span className="min-w-0">
+                        <span className="block truncate">
+                          {p.nome}
+                          {p.freeFlow && <Badge variant="outline" className="ml-2">Free flow</Badge>}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          km {p.kmNaRota.toFixed(0)} da rota · {[p.rodovia, p.uf, p.concessionaria].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono tabular-nums">{brl(p.valor)}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Tarifas cheias para {eixos} eixos, sem desconto de tag. Fontes: tabelas da ANTT e © OpenStreetMap.
+                  Confira os valores em rotas novas e ajuste no campo de pedágio se precisar.
+                </p>
+              </details>
+            </Card>
+          )}
 
           {resultado && resultado.trechos.length > 1 && (
             <Card className="p-4">
