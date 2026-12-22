@@ -1,5 +1,11 @@
 # Roadmap
 
+## Pedágio pela base própria (planejador de viagens)
+- [x] Base nacional de praças e pórticos free flow (1.069 pontos, 939 cobranças, 16 estados) com tarifa de passeio, moto e por eixo.
+- [x] Planejador cruza o traçado com as praças por sentido e cobra caminhão por eixo; Google fica só como reserva.
+- [x] Lista "Pedágios no trajeto" no planejador; conferido em rotas reais (SP, MG, BA, RJ, MT, RS).
+- [ ] Atualização das tarifas: hoje é manual (pedir para recarregar a base); avaliar atualização mensal automática.
+
 ## Economia de consultas e banco
 - [x] Lançamentos vencidos: tarefa diária às 00:05 de Brasília (03:05 UTC).
 - [x] Alertas: tarefa de hora em hora apenas das 06:00 às 22:00 de Brasília.

@@ -145,7 +145,6 @@ export const Route = createFileRoute("/api/planejador-rota")({
 
         const fator = fatorEixos(parsed.tipoVeiculo, parsed.eixos);
         const googleDe = (o: any) => toNumber(o?.travelAdvisory?.tollInfo?.estimatedPrice?.[0] as Money) * fator;
-        const semPedagio = parsed.tipoRota === "sem_pedagio";
 
         /** Pedágio de uma rota: praças da base no traçado; sem nenhuma, a estimativa do Google. */
         const pedagioDaRota = (r: any) => {
@@ -155,7 +154,7 @@ export const Route = createFileRoute("/api/planejador-rota")({
           for (const leg of trechosRota) {
             const enc = leg.polyline?.encodedPolyline as string | undefined;
             porTrecho.push(
-              enc && !semPedagio
+              enc
                 ? pedagiosNoTrajeto(decodificarPolyline(enc), pracas, parsed.tipoVeiculo, parsed.eixos, kmAcumulado)
                 : [],
             );
