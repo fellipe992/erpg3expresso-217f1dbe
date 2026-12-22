@@ -92,7 +92,7 @@ const nomeArquivoDe = (d: DetalheFechamento) => {
 };
 
 export function baixarPdfFechamento(d: DetalheFechamento, imprimir = false) {
-  exportarPdf({
+  return exportarPdf({
     imprimir,
     assinaturas: [
       "G3 EXPRESSO",
@@ -135,7 +135,7 @@ export function baixarPdfFechamento(d: DetalheFechamento, imprimir = false) {
 }
 
 export function baixarExcelFechamento(d: DetalheFechamento) {
-  exportarExcel(nomeArquivoDe(d), [
+  return exportarExcel(nomeArquivoDe(d), [
     { nome: "Viagens", colunas: colunasDe(d.fechamento.tipo), linhas: linhasDe(d) },
     ...(ajustesDe(d).length
       ? [

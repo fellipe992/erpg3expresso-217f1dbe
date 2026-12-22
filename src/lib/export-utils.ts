@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { salvarBlob } from "@/lib/baixar-arquivo";
 
 export type Celula = string | number | null | undefined;
 
@@ -22,7 +23,7 @@ export type Planilha = {
 };
 
 /** Exporta uma ou mais abas para um arquivo .xlsx */
-export function exportarExcel(nomeArquivo: string, planilhas: Planilha[]) {
+export function exportarExcel(nomeArquivo: string, planilhas: Planilha[]): Promise<void> {
   const wb = XLSX.utils.book_new();
   for (const p of planilhas) {
     const ws = XLSX.utils.aoa_to_sheet([p.colunas, ...p.linhas.map((l) => l.map((c) => c ?? ""))]);
@@ -36,7 +37,12 @@ export function exportarExcel(nomeArquivo: string, planilhas: Planilha[]) {
     (ws as unknown as { ["!cols"]: unknown })["!cols"] = larguras;
     XLSX.utils.book_append_sheet(wb, ws, p.nome.slice(0, 31));
   }
-  XLSX.writeFile(wb, nomeArquivo.endsWith(".xlsx") ? nomeArquivo : `${nomeArquivo}.xlsx`);
+  // Gera o arquivo em memória para que o app do celular consiga salvar em Documentos.
+  const conteudo = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
+  const blob = new Blob([conteudo], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  return salvarBlob(blob, nomeArquivo.endsWith(".xlsx") ? nomeArquivo : `${nomeArquivo}.xlsx`);
 }
 
 export type PdfSecao = {
@@ -76,7 +82,7 @@ export function exportarPdf(opts: {
   assinaturas?: string[];
   /** Abre a impressão em vez de baixar */
   imprimir?: boolean;
-}) {
+}): Promise<void> {
   const doc = new jsPDF({ orientation: opts.orientacao ?? "landscape", unit: "mm", format: "a4" });
   const alturaPagina = doc.internal.pageSize.getHeight();
   const largura = doc.internal.pageSize.getWidth();
@@ -165,8 +171,8 @@ export function exportarPdf(opts: {
 
   const nome = opts.nomeArquivo.endsWith(".pdf") ? opts.nomeArquivo : `${opts.nomeArquivo}.pdf`;
   const blob = doc.output("blob");
-  const url = URL.createObjectURL(blob);
   if (opts.imprimir) {
+    const url = URL.createObjectURL(blob);
     const iframe = document.createElement("iframe");
     iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
     iframe.src = url;
@@ -180,13 +186,8 @@ export function exportarPdf(opts: {
     };
     document.body.appendChild(iframe);
     setTimeout(() => { iframe.remove(); URL.revokeObjectURL(url); }, 120_000);
-    return;
+    return Promise.resolve();
   }
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  // No app do celular grava em Documentos; no navegador, download direto.
+  return salvarBlob(blob, nome);
 }
