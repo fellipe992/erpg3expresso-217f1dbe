@@ -40,6 +40,8 @@ export const complementoFechamentoMotorista = createServerFn({ method: "POST" })
             .from("viagem_ajustes")
             .select("id, viagem_id, tipo, descricao, valor_motorista")
             .in("viagem_id", viagemIds)
+            // Ajuste cobrado só do cliente não é do motorista: nem a descrição sai daqui.
+            .gt("valor_motorista", 0)
         : Promise.resolve({ data: [] as never[], error: null }),
       supabaseAdmin.from("tipologias_veiculo").select("id, codigo, nome"),
       supabaseAdmin.from("frete_faixas").select("id, km_min, km_max, descricao"),
